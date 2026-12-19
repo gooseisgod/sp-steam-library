@@ -7,12 +7,14 @@ import sqlite3
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import (
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QStackedWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -20,6 +22,7 @@ from PyQt5.QtWidgets import (
 
 import db
 from gui.game_details_dialog import GameDetailsDialog
+from gui.steam_mark import make_mark_label
 from gui.utils import format_date, format_price, make_table
 
 
@@ -47,47 +50,57 @@ class LibraryTab(QWidget):
         title.setObjectName('SectionTitle')
         header.addWidget(title)
         self.count_label = QLabel('')
-        self.count_label.setObjectName('Muted')
-        header.addWidget(self.count_label)
+        self.count_label.setObjectName('CountPill')
+        header.addSpacing(4)
+        header.addWidget(self.count_label, 0, Qt.AlignVCenter)
         header.addStretch()
 
         refresh_btn = QPushButton('⟳ Обновить')
         refresh_btn.setProperty('secondary', True)
-        refresh_btn.setMinimumHeight(38)
+        refresh_btn.setMinimumHeight(36)
+        refresh_btn.setCursor(Qt.PointingHandCursor)
         refresh_btn.clicked.connect(self.refresh)
         header.addWidget(refresh_btn)
         outer.addLayout(header)
 
         # ---------- Фильтры и сортировка ----------
-        filters = QHBoxLayout()
+        filter_bar = QFrame()
+        filter_bar.setObjectName('FilterBar')
+        filters = QHBoxLayout(filter_bar)
+        filters.setContentsMargins(10, 8, 10, 8)
         filters.setSpacing(8)
 
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText('Фильтр по названию, разработчику, издателю')
-        self.search_input.setMinimumHeight(38)
-        self.search_input.setMinimumWidth(260)
+        self.search_input.setMinimumHeight(36)
+        self.search_input.setMinimumWidth(160)
         self.search_input.textChanged.connect(self._reload)
         filters.addWidget(self.search_input, stretch=1)
 
-        filters.addWidget(QLabel('Жанр:'))
+        genre_label = QLabel('Жанр:')
+        genre_label.setObjectName('FilterLabel')
+        filters.addWidget(genre_label)
         self.genre_combo = QComboBox()
-        self.genre_combo.setMinimumHeight(38)
-        self.genre_combo.setMinimumWidth(180)
+        self.genre_combo.setMinimumHeight(36)
+        self.genre_combo.setMinimumWidth(150)
+        self.genre_combo.setMaximumWidth(210)
         self.genre_combo.currentIndexChanged.connect(self._reload)
         filters.addWidget(self.genre_combo)
 
-        filters.addWidget(QLabel('Сортировка:'))
+        sort_label = QLabel('Сортировка:')
+        sort_label.setObjectName('FilterLabel')
+        filters.addWidget(sort_label)
         self.sort_combo = QComboBox()
-        self.sort_combo.setMinimumHeight(38)
-        self.sort_combo.setMinimumWidth(160)
+        self.sort_combo.setMinimumHeight(36)
+        self.sort_combo.setMinimumWidth(140)
         for label, key in self.SORT_ITEMS:
             self.sort_combo.addItem(label, key)
         self.sort_combo.currentIndexChanged.connect(self._reload)
         filters.addWidget(self.sort_combo)
 
         self.order_combo = QComboBox()
-        self.order_combo.setMinimumHeight(38)
-        self.order_combo.setMinimumWidth(170)
+        self.order_combo.setMinimumHeight(36)
+        self.order_combo.setMinimumWidth(160)
         self.order_combo.addItem('По возрастанию', False)
         self.order_combo.addItem('По убыванию', True)
         self.order_combo.currentIndexChanged.connect(self._reload)
@@ -95,28 +108,61 @@ class LibraryTab(QWidget):
 
         reset_btn = QPushButton('Сбросить')
         reset_btn.setProperty('secondary', True)
-        reset_btn.setMinimumHeight(38)
+        reset_btn.setMinimumHeight(36)
+        reset_btn.setCursor(Qt.PointingHandCursor)
         reset_btn.clicked.connect(self._reset_filters)
         filters.addWidget(reset_btn)
 
-        outer.addLayout(filters)
+        outer.addWidget(filter_bar)
 
-        # ---------- Таблица ----------
+        # ---------- Таблица или пустое состояние ----------
         self.table = make_table([
             'Название', 'Разработчик', 'Издатель', 'Дата выхода',
             'Цена', 'Истор. минимум', 'Жанры',
         ])
+        self.table.setObjectName('LibraryTable')
         lib_header = self.table.horizontalHeader()
         lib_header.setStretchLastSection(False)
         lib_header.setSectionResizeMode(0, QHeaderView.Stretch)
-        for column in range(1, 7):
+        for column in range(1, 6):
             lib_header.setSectionResizeMode(
                 column, QHeaderView.ResizeToContents
             )
+        # Название и жанры делят свободное место: на 1024×768 названию
+        # достаётся больше ширины, а длинные жанры видны в подсказке.
+        lib_header.setSectionResizeMode(6, QHeaderView.Stretch)
         self.table.doubleClicked.connect(self._open_details)
         self.table.horizontalHeader().setSectionsClickable(True)
         self.table.horizontalHeader().sectionClicked.connect(self._on_header_clicked)
-        outer.addWidget(self.table, stretch=1)
+
+        self.table_stack = QStackedWidget()
+        self.table_stack.addWidget(self.table)
+
+        empty_page = QFrame()
+        empty_page.setObjectName('EmptyState')
+        empty_layout = QVBoxLayout()
+        empty_layout.setAlignment(Qt.AlignCenter)
+        empty_layout.setSpacing(10)
+        empty_layout.setContentsMargins(30, 30, 30, 30)
+        empty_mark = make_mark_label(72, '#C6D4DF', '#66C0F4')
+        empty_layout.addWidget(empty_mark, 0, Qt.AlignHCenter)
+        self.empty_title = QLabel('В библиотеке пока пусто')
+        self.empty_title.setObjectName('EmptyTitle')
+        self.empty_title.setAlignment(Qt.AlignCenter)
+        empty_layout.addWidget(self.empty_title)
+        self.empty_hint = QLabel(
+            'Найдите игру на вкладке «Поиск» и нажмите '
+            '«Добавить в избранное».'
+        )
+        self.empty_hint.setObjectName('EmptyHint')
+        self.empty_hint.setAlignment(Qt.AlignCenter)
+        self.empty_hint.setWordWrap(True)
+        self.empty_hint.setMaximumWidth(430)
+        empty_layout.addWidget(self.empty_hint)
+        empty_page.setLayout(empty_layout)
+        self.table_stack.addWidget(empty_page)
+
+        outer.addWidget(self.table_stack, stretch=1)
 
         bottom = QHBoxLayout()
         self.status_label = QLabel('')
@@ -126,7 +172,7 @@ class LibraryTab(QWidget):
 
         self.remove_btn = QPushButton('Удалить из избранного')
         self.remove_btn.setProperty('danger', True)
-        self.remove_btn.setMinimumHeight(38)
+        self.remove_btn.setMinimumHeight(36)
         self.remove_btn.setEnabled(False)
         self.remove_btn.clicked.connect(self._remove_selected)
         bottom.addWidget(self.remove_btn)
@@ -184,8 +230,10 @@ class LibraryTab(QWidget):
     def _render(self, games: list):
         self.table.setRowCount(len(games))
         for row, game in enumerate(games):
-            title_item = QTableWidgetItem(game.get('title') or '')
+            title = game.get('title') or ''
+            title_item = QTableWidgetItem(title)
             title_item.setData(Qt.UserRole, game['id'])
+            title_item.setToolTip(title)
             self.table.setItem(row, 0, title_item)
             self.table.setItem(row, 1, QTableWidgetItem(game.get('developer') or ''))
             self.table.setItem(row, 2, QTableWidgetItem(game.get('publisher') or ''))
@@ -198,16 +246,37 @@ class LibraryTab(QWidget):
             self.table.setItem(row, 5, QTableWidgetItem(
                 format_price(game.get('historical_low'))
             ))
-            self.table.setItem(row, 6, QTableWidgetItem(
-                ', '.join(game.get('genres') or [])
-            ))
+            genres = ', '.join(game.get('genres') or [])
+            genres_item = QTableWidgetItem(genres)
+            genres_item.setToolTip(genres)
+            self.table.setItem(row, 6, genres_item)
 
+        has_filters = bool(
+            self.search_input.text().strip()
+            or self.genre_combo.currentData() is not None
+        )
         if not games:
-            self.status_label.setText(
-                'Библиотека пуста. Найдите игру на вкладке «Поиск» '
-                'и нажмите «Добавить в избранное».'
-            )
+            if has_filters:
+                self.empty_title.setText('Ничего не найдено')
+                self.empty_hint.setText(
+                    'По выбранным условиям игр нет. Измените фильтр '
+                    'или нажмите «Сбросить».'
+                )
+                self.status_label.setText(
+                    'По выбранным фильтрам ничего не найдено.'
+                )
+            else:
+                self.empty_title.setText('В библиотеке пока пусто')
+                self.empty_hint.setText(
+                    'Найдите игру на вкладке «Поиск» и нажмите '
+                    '«Добавить в избранное».'
+                )
+                self.status_label.setText(
+                    'Библиотека пуста. Добавьте первую игру из поиска.'
+                )
+            self.table_stack.setCurrentIndex(1)
         else:
+            self.table_stack.setCurrentIndex(0)
             self.status_label.setText(
                 'Двойной щелчок по строке открывает подробную карточку.'
             )

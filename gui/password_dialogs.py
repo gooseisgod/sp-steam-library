@@ -12,6 +12,7 @@ from PyQt5.QtWidgets import (
 )
 
 import db
+from gui.steam_mark import app_icon
 
 
 class ForgotPasswordDialog(QDialog):
@@ -20,6 +21,7 @@ class ForgotPasswordDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle('Восстановление пароля')
+        self.setWindowIcon(app_icon())
         self.setMinimumSize(500, 440)
         self._username = None
 
@@ -147,6 +149,7 @@ class ChangePasswordDialog(QDialog):
         super().__init__(parent)
         self.user_id = user_id
         self.setWindowTitle('Смена пароля')
+        self.setWindowIcon(app_icon())
         self.setMinimumSize(500, 420)
 
         layout = QVBoxLayout()

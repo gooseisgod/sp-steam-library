@@ -1,9 +1,10 @@
 """Главное окно приложения SP Steam Library."""
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import QSize, Qt
 from PyQt5.QtWidgets import (
     QAction,
     QApplication,
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -22,6 +23,7 @@ from gui.admin.admin_panel import AdminPanel
 from gui.library_tab import LibraryTab
 from gui.password_dialogs import ChangePasswordDialog
 from gui.search_tab import SearchTab
+from gui.steam_mark import app_icon, avatar_icon, make_mark_label
 from gui.stats_tab import StatsTab
 
 
@@ -34,36 +36,49 @@ class MainWindow(QMainWindow):
         self._new_window = None
 
         self.setWindowTitle(f'{config.APP_TITLE} — {user["username"]}')
+        self.setWindowIcon(app_icon())
         self.resize(config.WINDOW_WIDTH, config.WINDOW_HEIGHT)
         self.setMinimumSize(config.MIN_WINDOW_WIDTH, config.MIN_WINDOW_HEIGHT)
 
         central = QWidget()
         layout = QVBoxLayout()
-        layout.setContentsMargins(16, 14, 16, 10)
-        layout.setSpacing(12)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        # ---------- Верхняя строка ----------
-        top = QHBoxLayout()
-        top.setSpacing(10)
+        # ---------- Шапка в стиле клиента Steam ----------
+        header = QFrame()
+        header.setObjectName('HeaderBar')
+        top = QHBoxLayout(header)
+        top.setContentsMargins(20, 11, 20, 11)
+        top.setSpacing(12)
+
+        brand_mark = make_mark_label(40, '#C6D4DF', '#66C0F4')
+        brand_mark.setToolTip('SP Steam Library — собственный знак')
+        top.addWidget(brand_mark, 0, Qt.AlignVCenter)
 
         title_box = QVBoxLayout()
         title_box.setSpacing(0)
-        app_title = QLabel(config.APP_TITLE)
+        app_title = QLabel(
+            '<span style="color:#66C0F4;">SP</span> STEAM LIBRARY'
+        )
         app_title.setObjectName('AppTitle')
-        subtitle = QLabel(config.APP_SUBTITLE)
-        subtitle.setObjectName('Muted')
+        app_title.setTextFormat(Qt.RichText)
+        subtitle = QLabel(config.APP_SUBTITLE.upper())
+        subtitle.setObjectName('AppSubtitle')
         title_box.addWidget(app_title)
         title_box.addWidget(subtitle)
         top.addLayout(title_box)
-        top.addStretch()
+        top.addStretch(1)
 
-        currency_label = QLabel('Валюта:')
-        currency_label.setObjectName('Muted')
+        currency_label = QLabel('ВАЛЮТА')
+        currency_label.setObjectName('HeaderLabel')
         top.addWidget(currency_label)
 
         self.currency_combo = QComboBox()
-        self.currency_combo.setMinimumHeight(42)
-        self.currency_combo.setMinimumWidth(165)
+        self.currency_combo.setObjectName('HeaderCombo')
+        self.currency_combo.setFixedHeight(34)
+        self.currency_combo.setMinimumWidth(138)
+        self.currency_combo.setCursor(Qt.PointingHandCursor)
         self.currency_combo.setToolTip(
             'Валюта отображения цен. Курсы доллара и гривны — по данным ЦБ РФ.'
         )
@@ -76,19 +91,30 @@ class MainWindow(QMainWindow):
         )
         top.addWidget(self.currency_combo)
 
+        divider = QFrame()
+        divider.setObjectName('HeaderDivider')
+        divider.setFixedSize(1, 26)
+        top.addWidget(divider)
+
         self.user_btn = QPushButton(
-            f"👤 {user['username']} ({user['role']})"
+            f"{user['username']}  ·  {user['role']}  ▾"
         )
-        self.user_btn.setProperty('secondary', True)
-        self.user_btn.setMinimumHeight(42)
-        self.user_btn.setMinimumWidth(220)
+        self.user_btn.setObjectName('UserChip')
+        self.user_btn.setIcon(avatar_icon(user['username'], 26))
+        self.user_btn.setIconSize(QSize(26, 26))
+        self.user_btn.setFixedHeight(38)
+        self.user_btn.setCursor(Qt.PointingHandCursor)
+        self.user_btn.setToolTip(
+            'Меню пользователя: смена пароля, тема, смена учётной записи'
+        )
         self.user_btn.clicked.connect(self._show_user_menu)
         top.addWidget(self.user_btn)
 
-        layout.addLayout(top)
+        layout.addWidget(header)
 
         # ---------- Вкладки ----------
         self.tabs = QTabWidget()
+        self.tabs.setObjectName('MainTabs')
         self.tabs.setDocumentMode(True)
         self.tabs.currentChanged.connect(self._on_tab_changed)
 
@@ -114,6 +140,7 @@ class MainWindow(QMainWindow):
         central.setLayout(layout)
         self.setCentralWidget(central)
 
+        self.statusBar().setSizeGripEnabled(False)
         self.statusBar().showMessage(self._status_text())
 
     # ==================================================
@@ -222,7 +249,7 @@ class MainWindow(QMainWindow):
         menu.addAction(info)
         menu.addSeparator()
 
-        change_pw = QAction('🔑 Сменить пароль', self)
+        change_pw = QAction('Сменить пароль', self)
         change_pw.triggered.connect(self._change_password)
         menu.addAction(change_pw)
 
@@ -252,9 +279,9 @@ class MainWindow(QMainWindow):
         theme_name = theme.set_theme(
             QApplication.instance(), 'dark' if dark else 'light'
         )
-        label = 'тёмная' if theme_name == 'dark' else 'светлая'
+        label = 'Steam Dark' if theme_name == 'dark' else 'Steam'
         self.statusBar().showMessage(
-            f'Включена {label} тема. {self._status_text()}'
+            f'Включена тема {label}. {self._status_text()}'
         )
 
     def _switch_user(self):

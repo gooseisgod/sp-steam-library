@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+from gui.steam_mark import app_icon, make_mark_label
 from gui.utils import format_date, format_price
 
 
@@ -21,6 +22,7 @@ class GameDetailsDialog(QDialog):
         super().__init__(parent)
         self.game = game
         self.setWindowTitle(game.get('title') or 'Игра')
+        self.setWindowIcon(app_icon())
         self.setMinimumSize(680, 560)
         self.resize(720, 600)
 
@@ -35,6 +37,15 @@ class GameDetailsDialog(QDialog):
         layout = QVBoxLayout()
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(12)
+
+        brand_row = QHBoxLayout()
+        brand_row.setSpacing(8)
+        brand_row.addWidget(make_mark_label(26, '#C6D4DF', '#66C0F4'))
+        kicker = QLabel('ИГРА ИЗ ЛИЧНОЙ БИБЛИОТЕКИ')
+        kicker.setObjectName('Kicker')
+        brand_row.addWidget(kicker)
+        brand_row.addStretch()
+        layout.addLayout(brand_row)
 
         title = QLabel(game.get('title') or 'Без названия')
         title.setObjectName('EntityTitle')

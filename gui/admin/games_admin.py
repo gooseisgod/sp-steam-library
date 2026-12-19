@@ -5,6 +5,7 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QMessageBox,
     QPushButton,
@@ -70,6 +71,15 @@ class GamesAdmin(QWidget):
         outer.addLayout(top)
 
         self.table = make_table(self.HEADERS)
+        self.table.setObjectName('AdminTable')
+        header = self.table.horizontalHeader()
+        header.setStretchLastSection(False)
+        for column in (0, 2, 3, 4, 5, 6):
+            header.setSectionResizeMode(column, QHeaderView.ResizeToContents)
+        # Длинные названия и жанры делят свободное место, чтобы на
+        # разрешении 1024×768 таблица не требовала горизонтальной прокрутки.
+        header.setSectionResizeMode(1, QHeaderView.Stretch)
+        header.setSectionResizeMode(7, QHeaderView.Stretch)
         self.table.doubleClicked.connect(self._edit_game)
         outer.addWidget(self.table, stretch=1)
 
@@ -99,9 +109,9 @@ class GamesAdmin(QWidget):
             id_item = QTableWidgetItem(str(game['id']))
             id_item.setData(Qt.UserRole, game['id'])
             self.table.setItem(row, 0, id_item)
-            self.table.setItem(row, 1, QTableWidgetItem(game.get('title') or ''))
-            self.table.setItem(row, 2, QTableWidgetItem(game.get('developer') or ''))
-            self.table.setItem(row, 3, QTableWidgetItem(game.get('publisher') or ''))
+            self._set_text_item(row, 1, game.get('title'))
+            self._set_text_item(row, 2, game.get('developer'))
+            self._set_text_item(row, 3, game.get('publisher'))
             self.table.setItem(row, 4, QTableWidgetItem(
                 format_date(game.get('release_date'), game.get('release_date_raw'))
             ))
@@ -111,11 +121,16 @@ class GamesAdmin(QWidget):
             self.table.setItem(row, 6, QTableWidgetItem(
                 format_price(game.get('historical_low'))
             ))
-            self.table.setItem(row, 7, QTableWidgetItem(
-                ', '.join(game.get('genres') or [])
-            ))
+            self._set_text_item(row, 7, ', '.join(game.get('genres') or []))
 
         self.counter.setText(f'Всего игр в каталоге: {len(self.games)}')
+
+    def _set_text_item(self, row: int, column: int, value):
+        """Ячейка с подсказкой: длинный текст можно прочитать целиком."""
+        text = value or ''
+        item = QTableWidgetItem(text)
+        item.setToolTip(text)
+        self.table.setItem(row, column, item)
 
     # ==================================================
     # CRUD

@@ -159,6 +159,9 @@ def main():
     theme.apply_theme(app)
     app.setApplicationName(config.APP_TITLE)
 
+    from gui.steam_mark import app_icon
+    app.setWindowIcon(app_icon())
+
     if not prepare_database():
         sys.exit(1)
 

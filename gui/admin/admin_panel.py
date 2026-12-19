@@ -17,16 +17,12 @@ class AdminPanel(QWidget):
         super().__init__(parent)
 
         outer = QVBoxLayout()
-        outer.setContentsMargins(8, 8, 8, 8)
-        outer.setSpacing(8)
+        outer.setContentsMargins(16, 14, 16, 16)
+        outer.setSpacing(10)
 
         self.tabs = QTabWidget()
+        self.tabs.setObjectName('AdminTabs')
         self.tabs.setDocumentMode(True)
-        # Чуть больше отступа, чтобы длинные подписи вкладок не обрезались.
-        self.tabs.setStyleSheet(
-            'QTabBar::tab { min-width: 104px; padding-left: 16px; '
-            'padding-right: 16px; }'
-        )
 
         self.games_admin = GamesAdmin()
         self.references_admin = ReferencesAdmin()

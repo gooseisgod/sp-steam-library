@@ -12,6 +12,7 @@ from PyQt5.QtGui import QFont
 from PyQt5.QtWidgets import (
     QApplication,
     QDialog,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -25,6 +26,7 @@ from PyQt5.QtWidgets import (
 import config
 import db
 import theme
+from gui.steam_mark import app_icon, make_mark_label
 
 
 class AuthDialog(QDialog):
@@ -32,20 +34,23 @@ class AuthDialog(QDialog):
 
     def __init__(self, parent=None, start_page: int = 0):
         super().__init__(parent)
+        self.setObjectName('AuthDialog')
         self.setWindowTitle('Вход в SP Steam Library')
+        self.setWindowIcon(app_icon())
         self.setMinimumSize(720, 620)
         self.resize(720, 620)
         self.user = None
 
         layout = QVBoxLayout()
-        layout.setContentsMargins(50, 30, 50, 30)
-        layout.setSpacing(14)
+        layout.setContentsMargins(26, 16, 26, 18)
+        layout.setSpacing(5)
 
         top = QHBoxLayout()
+        top.setSpacing(8)
         about_btn = QPushButton('О программе')
         about_btn.setProperty('secondary', True)
-        about_btn.setMinimumHeight(36)
-        about_btn.setMinimumWidth(150)
+        about_btn.setMinimumHeight(34)
+        about_btn.setMinimumWidth(140)
         about_btn.clicked.connect(self._show_about)
         top.addWidget(about_btn)
         top.addStretch()
@@ -54,30 +59,50 @@ class AuthDialog(QDialog):
         theme_btn.setProperty('secondary', True)
         theme_btn.setCheckable(True)
         theme_btn.setChecked(theme.current_theme() == 'dark')
-        theme_btn.setMinimumHeight(36)
-        theme_btn.setMinimumWidth(150)
+        theme_btn.setMinimumHeight(34)
+        theme_btn.setMinimumWidth(140)
+        theme_btn.setToolTip('Более тёмный вариант оформления Steam')
         theme_btn.toggled.connect(self._toggle_theme)
         top.addWidget(theme_btn)
         layout.addLayout(top)
 
-        title = QLabel(config.APP_TITLE)
+        mark = make_mark_label(54, '#C6D4DF', '#66C0F4')
+        layout.addWidget(mark, 0, Qt.AlignHCenter)
+
+        title = QLabel('<span style="color:#66C0F4;">SP</span> Steam Library')
         title.setAlignment(Qt.AlignCenter)
+        title.setTextFormat(Qt.RichText)
         title.setObjectName('BrandTitle')
         layout.addWidget(title)
 
-        subtitle = QLabel(config.APP_SUBTITLE)
+        subtitle = QLabel(config.APP_SUBTITLE.upper())
         subtitle.setAlignment(Qt.AlignCenter)
-        subtitle.setObjectName('Muted')
-        subtitle.setStyleSheet('font-size: 14px;')
+        subtitle.setObjectName('AuthSubtitle')
         layout.addWidget(subtitle)
-        layout.addSpacing(12)
+
+        # ---------- Карточка входа ----------
+        card_row = QHBoxLayout()
+        card_row.setContentsMargins(0, 6, 0, 0)
+        card = QFrame()
+        card.setObjectName('AuthCard')
+        card.setFixedWidth(530)
+        card_layout = QVBoxLayout()
+        card_layout.setContentsMargins(26, 18, 26, 20)
+        card_layout.setSpacing(0)
 
         self.stack = QStackedWidget()
+        self.stack.setObjectName('AuthStack')
         self.stack.addWidget(self._build_start_page())
         self.stack.addWidget(self._build_login_page())
         self.stack.addWidget(self._build_register_page())
         self.stack.setCurrentIndex(start_page if 0 <= start_page <= 2 else 0)
-        layout.addWidget(self.stack, stretch=1)
+        card_layout.addWidget(self.stack)
+        card.setLayout(card_layout)
+
+        card_row.addStretch(1)
+        card_row.addWidget(card)
+        card_row.addStretch(1)
+        layout.addLayout(card_row, stretch=1)
 
         self.setLayout(layout)
 
@@ -89,25 +114,27 @@ class AuthDialog(QDialog):
         page = QWidget()
         layout = QVBoxLayout()
         layout.setAlignment(Qt.AlignCenter)
-        layout.setSpacing(14)
-        layout.setContentsMargins(80, 0, 80, 0)
+        layout.setSpacing(12)
+        layout.setContentsMargins(10, 4, 10, 4)
 
         hint = QLabel('Войдите, чтобы получить доступ к личной библиотеке.')
         hint.setAlignment(Qt.AlignCenter)
         hint.setObjectName('Muted')
         layout.addWidget(hint)
-        layout.addSpacing(10)
+        layout.addSpacing(4)
 
         login_btn = QPushButton('Вход')
-        login_btn.setMinimumHeight(55)
+        login_btn.setMinimumHeight(48)
         login_btn.setFont(QFont('Segoe UI', 13, QFont.DemiBold))
+        login_btn.setCursor(Qt.PointingHandCursor)
         login_btn.clicked.connect(lambda: self.stack.setCurrentIndex(1))
         layout.addWidget(login_btn)
 
         register_btn = QPushButton('Регистрация')
         register_btn.setProperty('secondary', True)
-        register_btn.setMinimumHeight(55)
+        register_btn.setMinimumHeight(48)
         register_btn.setFont(QFont('Segoe UI', 13, QFont.DemiBold))
+        register_btn.setCursor(Qt.PointingHandCursor)
         register_btn.clicked.connect(lambda: self.stack.setCurrentIndex(2))
         layout.addWidget(register_btn)
 
@@ -118,7 +145,7 @@ class AuthDialog(QDialog):
         note.setAlignment(Qt.AlignCenter)
         note.setObjectName('Dim')
         note.setWordWrap(True)
-        layout.addSpacing(10)
+        layout.addSpacing(6)
         layout.addWidget(note)
 
         page.setLayout(layout)
@@ -128,42 +155,45 @@ class AuthDialog(QDialog):
         page = QWidget()
         layout = QVBoxLayout()
         layout.setAlignment(Qt.AlignCenter)
-        layout.setSpacing(12)
-        layout.setContentsMargins(70, 0, 70, 0)
+        layout.setSpacing(10)
+        layout.setContentsMargins(4, 2, 4, 2)
 
         header = QLabel('Вход в аккаунт')
         header.setAlignment(Qt.AlignCenter)
         header.setObjectName('DialogTitle')
         layout.addWidget(header)
-        layout.addSpacing(8)
+        layout.addSpacing(2)
 
         self.login_username = QLineEdit()
         self.login_username.setPlaceholderText('Логин')
-        self.login_username.setMinimumHeight(46)
+        self.login_username.setMinimumHeight(42)
 
         self.login_password = QLineEdit()
         self.login_password.setPlaceholderText('Пароль')
         self.login_password.setEchoMode(QLineEdit.Password)
-        self.login_password.setMinimumHeight(46)
+        self.login_password.setMinimumHeight(42)
         self.login_password.returnPressed.connect(self._do_login)
 
         login_btn = QPushButton('Войти')
-        login_btn.setMinimumHeight(48)
+        login_btn.setMinimumHeight(44)
+        login_btn.setCursor(Qt.PointingHandCursor)
         login_btn.clicked.connect(self._do_login)
 
         forgot_btn = QPushButton('Забыли пароль?')
         forgot_btn.setProperty('secondary', True)
-        forgot_btn.setMinimumHeight(38)
+        forgot_btn.setMinimumHeight(36)
+        forgot_btn.setCursor(Qt.PointingHandCursor)
         forgot_btn.clicked.connect(self._open_forgot_password)
 
         back_btn = QPushButton('← Назад')
         back_btn.setProperty('secondary', True)
-        back_btn.setMinimumHeight(38)
+        back_btn.setMinimumHeight(36)
+        back_btn.setCursor(Qt.PointingHandCursor)
         back_btn.clicked.connect(lambda: self.stack.setCurrentIndex(0))
 
         layout.addWidget(self.login_username)
         layout.addWidget(self.login_password)
-        layout.addSpacing(8)
+        layout.addSpacing(2)
         layout.addWidget(login_btn)
         layout.addWidget(forgot_btn)
         layout.addWidget(back_btn)
@@ -175,47 +205,49 @@ class AuthDialog(QDialog):
         page = QWidget()
         layout = QVBoxLayout()
         layout.setAlignment(Qt.AlignCenter)
-        layout.setSpacing(10)
-        layout.setContentsMargins(70, 0, 70, 0)
+        layout.setSpacing(8)
+        layout.setContentsMargins(4, 0, 4, 0)
 
         header = QLabel('Регистрация')
         header.setAlignment(Qt.AlignCenter)
         header.setObjectName('DialogTitle')
         layout.addWidget(header)
-        layout.addSpacing(6)
+        layout.addSpacing(2)
 
         self.reg_username = QLineEdit()
         self.reg_username.setPlaceholderText('Логин')
-        self.reg_username.setMinimumHeight(44)
+        self.reg_username.setMinimumHeight(40)
 
         self.reg_password = QLineEdit()
         self.reg_password.setPlaceholderText('Пароль (минимум 4 символа)')
         self.reg_password.setEchoMode(QLineEdit.Password)
-        self.reg_password.setMinimumHeight(44)
+        self.reg_password.setMinimumHeight(40)
 
         self.reg_confirm = QLineEdit()
         self.reg_confirm.setPlaceholderText('Повторите пароль')
         self.reg_confirm.setEchoMode(QLineEdit.Password)
-        self.reg_confirm.setMinimumHeight(44)
+        self.reg_confirm.setMinimumHeight(40)
 
         self.reg_codeword = QLineEdit()
         self.reg_codeword.setPlaceholderText('Кодовое слово (для восстановления пароля)')
-        self.reg_codeword.setMinimumHeight(44)
+        self.reg_codeword.setMinimumHeight(40)
 
         reg_btn = QPushButton('Зарегистрироваться')
-        reg_btn.setMinimumHeight(48)
+        reg_btn.setMinimumHeight(44)
+        reg_btn.setCursor(Qt.PointingHandCursor)
         reg_btn.clicked.connect(self._do_register)
 
         back_btn = QPushButton('← Назад')
         back_btn.setProperty('secondary', True)
-        back_btn.setMinimumHeight(38)
+        back_btn.setMinimumHeight(36)
+        back_btn.setCursor(Qt.PointingHandCursor)
         back_btn.clicked.connect(lambda: self.stack.setCurrentIndex(0))
 
         layout.addWidget(self.reg_username)
         layout.addWidget(self.reg_password)
         layout.addWidget(self.reg_confirm)
         layout.addWidget(self.reg_codeword)
-        layout.addSpacing(6)
+        layout.addSpacing(2)
         layout.addWidget(reg_btn)
         layout.addWidget(back_btn)
 

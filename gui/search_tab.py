@@ -5,6 +5,7 @@
 import sqlite3
 
 from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import (
     QApplication,
     QFrame,
@@ -25,7 +26,11 @@ from PyQt5.QtWidgets import (
 import db
 import currency
 import steam_api
+from gui.steam_mark import make_mark_label
 from gui.utils import format_date, format_price, format_usd, make_table, muted_label
+
+DISCOUNT_COLOR = QColor('#a4d007')
+PRICE_COLOR = QColor('#beee11')
 
 
 class SearchTab(QWidget):
@@ -53,8 +58,8 @@ class SearchTab(QWidget):
         header.addWidget(title)
         header.addStretch()
         source = QLabel('Источник: Steam Store API + CheapShark')
-        source.setObjectName('Dim')
-        header.addWidget(source)
+        source.setObjectName('SourceBadge')
+        header.addWidget(source, 0, Qt.AlignVCenter)
         outer.addLayout(header)
 
         search_row = QHBoxLayout()
@@ -69,6 +74,7 @@ class SearchTab(QWidget):
         self.search_btn = QPushButton('Найти')
         self.search_btn.setMinimumHeight(42)
         self.search_btn.setMinimumWidth(120)
+        self.search_btn.setCursor(Qt.PointingHandCursor)
         self.search_btn.clicked.connect(self._on_search)
 
         search_row.addWidget(self.search_input, stretch=1)
@@ -114,7 +120,17 @@ class SearchTab(QWidget):
         placeholder = QWidget()
         placeholder_layout = QVBoxLayout()
         placeholder_layout.setAlignment(Qt.AlignCenter)
+        placeholder_layout.setSpacing(12)
         placeholder_layout.setContentsMargins(24, 24, 24, 24)
+
+        placeholder_mark = make_mark_label(72, '#C6D4DF', '#66C0F4')
+        placeholder_layout.addWidget(placeholder_mark, 0, Qt.AlignHCenter)
+
+        placeholder_title = QLabel('Карточка игры')
+        placeholder_title.setObjectName('EmptyTitle')
+        placeholder_title.setAlignment(Qt.AlignCenter)
+        placeholder_layout.addWidget(placeholder_title)
+
         placeholder_label = QLabel(
             'Выберите игру в результатах поиска,\n'
             'чтобы посмотреть подробную карточку.'
@@ -149,13 +165,14 @@ class SearchTab(QWidget):
         content_layout.addWidget(self.details_meta)
 
         price_row = QHBoxLayout()
+        price_row.setSpacing(10)
         self.details_price = QLabel()
         self.details_price.setObjectName('PriceValue')
         price_row.addWidget(self.details_price)
         self.discount_label = QLabel()
-        self.discount_label.setObjectName('Badge')
+        self.discount_label.setObjectName('DiscountBadge')
         self.discount_label.hide()
-        price_row.addWidget(self.discount_label)
+        price_row.addWidget(self.discount_label, 0, Qt.AlignVCenter)
         price_row.addStretch()
         content_layout.addLayout(price_row)
 
@@ -228,6 +245,36 @@ class SearchTab(QWidget):
         self.setLayout(outer)
 
     # ==================================================
+    # ОФОРМЛЕНИЕ ЯЧЕЕК ТАБЛИЦЫ
+    # ==================================================
+
+    @staticmethod
+    def _style_price_item(item: QTableWidgetItem, text: str):
+        """Цена в списке результатов — зелёная, как в каталоге Steam."""
+        item.setText(text)
+        has_price = bool(text and text != '—')
+        font = item.font()
+        font.setBold(has_price)
+        item.setFont(font)
+        if has_price:
+            item.setForeground(PRICE_COLOR)
+        else:
+            item.setData(Qt.ForegroundRole, None)
+
+    @staticmethod
+    def _style_discount_item(item: QTableWidgetItem, discount: int):
+        """Скидка в списке результатов — зелёная и жирная."""
+        has_discount = bool(discount)
+        item.setText(f'-{discount}%' if has_discount else '')
+        font = item.font()
+        font.setBold(has_discount)
+        item.setFont(font)
+        if has_discount:
+            item.setForeground(DISCOUNT_COLOR)
+        else:
+            item.setData(Qt.ForegroundRole, None)
+
+    # ==================================================
     # ПОИСК
     # ==================================================
 
@@ -271,12 +318,14 @@ class SearchTab(QWidget):
         for row, item in enumerate(results):
             title_item = QTableWidgetItem(item['title'])
             title_item.setData(Qt.UserRole, item['appid'])
-            price_item = QTableWidgetItem(format_price(item['price_final']))
+            price_item = QTableWidgetItem()
+            self._style_price_item(
+                price_item, format_price(item['price_final'])
+            )
             item['ru_discount_percent'] = item.get('discount_percent') or 0
             discount = item.get('discount_percent') or 0
-            discount_item = QTableWidgetItem(f'-{discount}%' if discount else '')
-            if discount:
-                discount_item.setForeground(Qt.red)
+            discount_item = QTableWidgetItem()
+            self._style_discount_item(discount_item, discount)
             self.results_table.setItem(row, 0, title_item)
             self.results_table.setItem(row, 1, price_item)
             self.results_table.setItem(row, 2, discount_item)
@@ -488,7 +537,9 @@ class SearchTab(QWidget):
             entry = self._regional_prices.get((item.get('appid'), code))
             price_item = self.results_table.item(row, 1)
             if price_item is not None:
-                price_item.setText(self._result_price_text(item))
+                self._style_price_item(
+                    price_item, self._result_price_text(item)
+                )
 
             if entry is not None:
                 discount = entry.get('discount') or 0
@@ -498,9 +549,7 @@ class SearchTab(QWidget):
 
             discount_item = self.results_table.item(row, 2)
             if discount_item is not None:
-                discount_item.setText(f'-{discount}%' if discount else '')
-                if discount:
-                    discount_item.setForeground(Qt.red)
+                self._style_discount_item(discount_item, discount)
 
     def _remember_result_price(self, details: dict):
         """Показывает цену региона в строке результатов поиска."""
@@ -521,14 +570,14 @@ class SearchTab(QWidget):
 
             price_item = self.results_table.item(row, 1)
             if price_item is not None:
-                price_item.setText(self._result_price_text(item))
+                self._style_price_item(
+                    price_item, self._result_price_text(item)
+                )
 
             discount = item['discount_percent']
             discount_item = self.results_table.item(row, 2)
             if discount_item is not None:
-                discount_item.setText(f'-{discount}%' if discount else '')
-                if discount:
-                    discount_item.setForeground(Qt.red)
+                self._style_discount_item(discount_item, discount)
             break
 
     def _blocked_details(self, appid: int) -> dict:

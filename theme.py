@@ -1,11 +1,13 @@
-"""Управление темой оформления: светлая (по умолчанию) и тёмная.
+"""Управление темой оформления: Steam (по умолчанию) и Steam Dark.
 
-Выбор сохраняется в настройках пользователя Qt и применяется при
-следующем запуске приложения.
+Палитра и стили — по скриншотам настольного Steam. Выбор сохраняется
+в настройках пользователя Qt ('light' — основная тема Steam, 'dark' —
+её более тёмный вариант Steam Dark) и применяется при следующем запуске.
 """
 import logging
 
 from PyQt5.QtCore import QEvent, QObject, QSettings
+from PyQt5.QtGui import QColor, QPalette
 from PyQt5.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -29,7 +31,7 @@ class _CompactItemDelegate(QStyledItemDelegate):
 
     def sizeHint(self, option, index):
         size = super().sizeHint(option, index)
-        size.setHeight(option.fontMetrics.height() + 6)
+        size.setHeight(option.fontMetrics.height() + 8)
         return size
 
 
@@ -49,7 +51,7 @@ class _PopupFrameFilter(QObject):
     def _style_popup(popup):
         app = QApplication.instance()
         name = app.property('sp_theme') if app is not None else 'light'
-        colors = styles.DARK if name == 'dark' else styles.LIGHT
+        colors = styles.get_palette(name)
         popup.setStyleSheet(
             'QComboBoxPrivateContainer {'
             f" background-color: {colors['COLOR_PANEL']};"
@@ -75,8 +77,45 @@ def _settings() -> QSettings:
     return QSettings(ORGANIZATION, APPLICATION)
 
 
+def _build_palette(theme: str) -> QPalette:
+    """Палитра Qt для темы: помогает виджетам, не покрытым QSS."""
+    colors = styles.get_palette(theme)
+    pal = QPalette()
+    pal.setColor(QPalette.Window, QColor(colors['COLOR_BG']))
+    pal.setColor(QPalette.WindowText, QColor(colors['COLOR_TEXT']))
+    pal.setColor(QPalette.Base, QColor(colors['COLOR_INPUT_BG']))
+    pal.setColor(QPalette.AlternateBase, QColor(colors['COLOR_ROW_ALT']))
+    pal.setColor(QPalette.ToolTipBase, QColor(colors['COLOR_TOOLTIP_BG']))
+    pal.setColor(QPalette.ToolTipText, QColor(colors['COLOR_TOOLTIP_TEXT']))
+    pal.setColor(QPalette.Text, QColor(colors['COLOR_TEXT']))
+    pal.setColor(QPalette.Button, QColor(colors['COLOR_PANEL_ALT']))
+    pal.setColor(QPalette.ButtonText, QColor(colors['COLOR_TEXT']))
+    pal.setColor(QPalette.BrightText, QColor('#ffffff'))
+    pal.setColor(QPalette.Link, QColor(colors['COLOR_ACCENT_INK']))
+    pal.setColor(QPalette.LinkVisited, QColor(colors['COLOR_ACCENT_INK']))
+    pal.setColor(QPalette.Highlight, QColor(colors['COLOR_ACCENT']))
+    pal.setColor(QPalette.HighlightedText, QColor('#ffffff'))
+    pal.setColor(QPalette.Light, QColor(colors['COLOR_BORDER_STRONG']))
+    pal.setColor(QPalette.Midlight, QColor(colors['COLOR_BORDER']))
+    pal.setColor(QPalette.Mid, QColor(colors['COLOR_BORDER']))
+    pal.setColor(QPalette.Dark, QColor(colors['COLOR_HEADER']))
+    pal.setColor(QPalette.Shadow, QColor('#000000'))
+    for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
+        pal.setColor(QPalette.Disabled, role, QColor(colors['COLOR_TEXT_DIM']))
+    if hasattr(QPalette, 'PlaceholderText'):
+        pal.setColor(QPalette.PlaceholderText, QColor(colors['COLOR_TEXT_DIM']))
+    return pal
+
+
+def _apply(app, theme: str):
+    app.setPalette(_build_palette(theme))
+    app.setStyleSheet(styles.get_style(theme))
+    app.setProperty('sp_theme', theme)
+    _install_popup_filter(app)
+
+
 def current_theme() -> str:
-    """Возвращает сохранённую тему; по умолчанию — светлая."""
+    """Возвращает сохранённую тему; по умолчанию — основная тема Steam."""
     value = _settings().value(THEME_KEY, 'light')
     return value if value in VALID_THEMES else 'light'
 
@@ -84,9 +123,7 @@ def current_theme() -> str:
 def apply_theme(app, theme: str = None) -> str:
     """Применяет тему к приложению, не меняя сохранённую настройку."""
     theme = theme if theme in VALID_THEMES else current_theme()
-    app.setStyleSheet(styles.get_style(theme))
-    app.setProperty('sp_theme', theme)
-    _install_popup_filter(app)
+    _apply(app, theme)
     return theme
 
 
@@ -94,9 +131,7 @@ def set_theme(app, theme: str, save: bool = True) -> str:
     """Применяет и (по умолчанию) сохраняет выбранную тему."""
     if theme not in VALID_THEMES:
         theme = 'light'
-    app.setStyleSheet(styles.get_style(theme))
-    app.setProperty('sp_theme', theme)
-    _install_popup_filter(app)
+    _apply(app, theme)
     if save:
         settings = _settings()
         settings.setValue(THEME_KEY, theme)
@@ -106,6 +141,6 @@ def set_theme(app, theme: str, save: bool = True) -> str:
 
 
 def toggle_theme(app) -> str:
-    """Переключает светлую и тёмную темы, возвращает новую."""
+    """Переключает основную тему Steam и Steam Dark, возвращает новую."""
     theme = 'dark' if current_theme() == 'light' else 'light'
     return set_theme(app, theme)

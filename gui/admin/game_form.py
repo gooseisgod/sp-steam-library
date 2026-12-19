@@ -21,6 +21,7 @@ from PyQt5.QtWidgets import (
 )
 
 import db
+from gui.steam_mark import app_icon, make_mark_label
 
 
 def parse_price(text: str, field_name: str):
@@ -52,12 +53,22 @@ class GameFormDialog(QDialog):
         self.setWindowTitle(
             'Редактирование игры' if self.is_edit else 'Новая игра'
         )
+        self.setWindowIcon(app_icon())
         self.setMinimumSize(620, 680)
         self.resize(640, 700)
 
         outer = QVBoxLayout()
-        outer.setContentsMargins(28, 22, 28, 22)
-        outer.setSpacing(12)
+        outer.setContentsMargins(26, 12, 26, 12)
+        outer.setSpacing(6)
+
+        brand_row = QHBoxLayout()
+        brand_row.setSpacing(8)
+        brand_row.addWidget(make_mark_label(22, '#C6D4DF', '#66C0F4'))
+        kicker = QLabel('ПАНЕЛЬ АДМИНИСТРАТОРА')
+        kicker.setObjectName('Kicker')
+        brand_row.addWidget(kicker)
+        brand_row.addStretch()
+        outer.addLayout(brand_row)
 
         title = QLabel(
             'Редактирование игры' if self.is_edit else 'Добавление игры'
@@ -67,24 +78,24 @@ class GameFormDialog(QDialog):
         outer.addWidget(title)
 
         form = QFormLayout()
-        form.setSpacing(10)
+        form.setSpacing(6)
         form.setLabelAlignment(Qt.AlignRight)
 
         self.title_input = QLineEdit()
-        self.title_input.setMinimumHeight(38)
+        self.title_input.setMinimumHeight(34)
         self.title_input.setPlaceholderText('Название игры')
 
         self.developer_combo = QComboBox()
         self.developer_combo.setEditable(True)
         self.developer_combo.setInsertPolicy(QComboBox.NoInsert)
-        self.developer_combo.setMinimumHeight(38)
+        self.developer_combo.setMinimumHeight(34)
         self.developer_combo.setToolTip('Можно выбрать существующего или ввести нового')
         self._load_combo(self.developer_combo, db.get_developers())
 
         self.publisher_combo = QComboBox()
         self.publisher_combo.setEditable(True)
         self.publisher_combo.setInsertPolicy(QComboBox.NoInsert)
-        self.publisher_combo.setMinimumHeight(38)
+        self.publisher_combo.setMinimumHeight(34)
         self.publisher_combo.setToolTip('Можно выбрать существующего или ввести нового')
         self._load_combo(self.publisher_combo, db.get_publishers())
 
@@ -92,7 +103,7 @@ class GameFormDialog(QDialog):
         self.release_edit.setCalendarPopup(True)
         self.release_edit.setDisplayFormat('dd.MM.yyyy')
         self.release_edit.setDate(QDate.currentDate())
-        self.release_edit.setMinimumHeight(38)
+        self.release_edit.setMinimumHeight(34)
 
         self.no_date_check = QCheckBox('Дата не указана')
         self.no_date_check.toggled.connect(
@@ -105,16 +116,16 @@ class GameFormDialog(QDialog):
         date_row.addWidget(self.no_date_check)
 
         self.price_input = QLineEdit()
-        self.price_input.setMinimumHeight(38)
+        self.price_input.setMinimumHeight(34)
         self.price_input.setPlaceholderText('Например: 1499.00 (буквы недопустимы)')
 
         self.low_input = QLineEdit()
-        self.low_input.setMinimumHeight(38)
+        self.low_input.setMinimumHeight(34)
         self.low_input.setPlaceholderText('Например: 499.00 (буквы недопустимы)')
 
         self.description_input = QTextEdit()
         self.description_input.setPlaceholderText('Краткое описание (необязательно)')
-        self.description_input.setMinimumHeight(70)
+        self.description_input.setMinimumHeight(52)
 
         form.addRow('Название:', self.title_input)
         form.addRow('Разработчик:', self.developer_combo)
@@ -130,13 +141,13 @@ class GameFormDialog(QDialog):
         genres_header.addStretch()
         add_genre_btn = QPushButton('+ Добавить жанр')
         add_genre_btn.setProperty('secondary', True)
-        add_genre_btn.setMinimumHeight(32)
+        add_genre_btn.setMinimumHeight(30)
         add_genre_btn.clicked.connect(self._add_genre)
         genres_header.addWidget(add_genre_btn)
         outer.addLayout(genres_header)
 
         self.genres_list = QListWidget()
-        self.genres_list.setMinimumHeight(130)
+        self.genres_list.setMinimumHeight(100)
         self.genres_list.itemChanged.connect(self._on_genre_changed)
         outer.addWidget(self.genres_list, stretch=1)
 
