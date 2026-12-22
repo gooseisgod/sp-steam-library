@@ -759,7 +759,8 @@ def list_games_admin() -> list:
 def get_stats(user_id=None) -> dict:
     """
     Статистика по библиотеке пользователя (user_id) или по всей базе
-    (user_id=None, режим администратора).
+    (user_id=None, режим администратора). В ключе 'games' возвращается
+    список игр области, по которым рассчитаны показатели.
     """
     if user_id is None:
         scope_join = ''
@@ -795,6 +796,27 @@ def get_stats(user_id=None) -> dict:
         params,
     )
 
+    # Основной жанр — первый жанр, сохранённый за игрой (порядок вставки
+    # в game_genres). Так же игры показывают жанры в карточке/форме.
+    game_rows = execute_query(
+        f"""
+        SELECT g.id, g.title, p.name AS publisher, g.current_price,
+               (
+                   SELECT ge.name
+                   FROM game_genres gg
+                   JOIN genres ge ON ge.id = gg.genre_id
+                   WHERE gg.game_id = g.id
+                   ORDER BY gg.rowid
+                   LIMIT 1
+               ) AS main_genre
+        FROM games g
+        JOIN publishers p ON p.id = g.publisher_id
+        {scope_join}
+        ORDER BY g.title COLLATE NOCASE, g.id
+        """,
+        params,
+    )
+
     return {
         'count': row['count'],
         'count_with_price': row['count_with_price'],
@@ -802,4 +824,5 @@ def get_stats(user_id=None) -> dict:
         'min_price': row['min_price'],
         'max_price': row['max_price'],
         'by_genre': [dict(r) for r in genre_rows],
+        'games': [dict(r) for r in game_rows],
     }

@@ -1,13 +1,18 @@
 """
 Вкладка «Статистика»: количество игр, средняя/минимальная/максимальная
 цена и распределение по жанрам. Администратор может смотреть как свою
-библиотеку, так и всю базу.
+библиотеку, так и всю базу. Кнопка «Экспорт в Excel» сохраняет текущие
+показатели в книгу .xlsx.
 """
+import logging
+import os
 import sqlite3
+from datetime import datetime
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import QStandardPaths, Qt
 from PyQt5.QtWidgets import (
     QComboBox,
+    QFileDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -20,7 +25,10 @@ from PyQt5.QtWidgets import (
 )
 
 import db
+import export_xlsx
 from gui.utils import format_price, make_table
+
+logger = logging.getLogger(__name__)
 
 
 class StatsTab(QWidget):
@@ -54,6 +62,15 @@ class StatsTab(QWidget):
             header.addWidget(self.scope_combo)
         else:
             self.scope_combo = None
+
+        export_btn = QPushButton('Экспорт в Excel')
+        export_btn.setProperty('secondary', True)
+        export_btn.setMinimumHeight(38)
+        export_btn.setToolTip(
+            'Сохранить текущие показатели статистики в книгу Excel (.xlsx)'
+        )
+        export_btn.clicked.connect(self._export_xlsx)
+        header.addWidget(export_btn)
 
         refresh_btn = QPushButton('⟳ Обновить')
         refresh_btn.setProperty('secondary', True)
@@ -113,6 +130,73 @@ class StatsTab(QWidget):
     def _on_scope_changed(self, _index=None):
         """Смена области статистики сразу пересчитывает показатели."""
         self.refresh()
+
+    def _current_scope(self) -> str:
+        scope = 'personal'
+        if self.scope_combo is not None:
+            scope = self.scope_combo.currentData() or 'personal'
+        return scope
+
+    def _default_export_path(self, scope: str) -> str:
+        """Путь по умолчанию: «Документы» и имя с датой и областью."""
+        folder = QStandardPaths.writableLocation(
+            QStandardPaths.DocumentsLocation
+        )
+        if not folder or not os.path.isdir(folder):
+            folder = os.path.expanduser('~')
+        stamp = datetime.now().strftime('%Y-%m-%d_%H-%M')
+        name = f'Статистика_SP_Steam_Library_{scope}_{stamp}.xlsx'
+        return os.path.join(folder, name)
+
+    def _export_xlsx(self):
+        """Формирует книгу Excel по данным статистики на момент нажатия."""
+        scope = self._current_scope()
+        user_id = None if scope == 'global' else self.user['id']
+
+        try:
+            stats = db.get_stats(user_id)
+        except sqlite3.Error as exc:
+            QMessageBox.critical(
+                self, 'Ошибка статистики',
+                f'Не удалось получить статистику:\n{exc}'
+            )
+            return
+
+        path, _selected_filter = QFileDialog.getSaveFileName(
+            self,
+            'Экспорт статистики в Excel',
+            self._default_export_path(scope),
+            'Книга Excel (*.xlsx)',
+        )
+        if not path:
+            return
+        if not path.lower().endswith('.xlsx'):
+            path += '.xlsx'
+
+        try:
+            export_xlsx.export_stats_xlsx(path, stats, scope, self.user)
+        except PermissionError:
+            logger.warning('Нет доступа для записи файла: %s', path)
+            QMessageBox.critical(
+                self, 'Ошибка экспорта',
+                'Не удалось сохранить файл:\n'
+                f'{path}\n\n'
+                'Файл открыт в другой программе или нет прав на запись.'
+            )
+            return
+        except Exception as exc:  # noqa: BLE001 — показываем текст пользователю
+            logger.exception('Ошибка экспорта статистики в Excel')
+            QMessageBox.critical(
+                self, 'Ошибка экспорта',
+                f'Не удалось сохранить файл Excel:\n{exc}'
+            )
+            return
+
+        logger.info('Статистика экспортирована в Excel: %s', path)
+        QMessageBox.information(
+            self, 'Экспорт завершён',
+            f'Статистика сохранена в файл:\n{path}'
+        )
 
     def refresh(self):
         scope = 'personal'
